@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>雷格推演 · 14 种扫雷变体求解器</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap toolbar">
+  <div class="brand"><svg viewBox="0 0 44 44" width="42" height="42" aria-hidden="true"><rect width="44" height="44" rx="13" fill="#136655"/><path fill="#fff" d="M9 9h11v11H9zm0 15h11v11H9zm15 0h11v11H24z"/><path fill="#ffd075" d="m29.5 6 2.2 6.3 6.3 2.2-6.3 2.2-2.2 6.3-2.2-6.3-6.3-2.2 6.3-2.2z"/></svg>
+    <div><h1>雷格推演</h1><small>14 种扫雷变体求解器</small></div>
+  </div>
+  <nav><button id="demo">载入示例</button><button id="textBtn">文本录入</button><button id="save">导出</button><button id="load">导入</button><input hidden id="file" type="file" accept=".json"><button id="helpBtn">使用说明</button></nav>
+</div></header>
+<main class="wrap">
+<section class="card settings">
+  <h2>关卡设置</h2>
+  <div class="pair">
+    <label>棋盘大小<select id="size"></select></label>
+    <label>总雷数<input id="total" type="number" min="0" placeholder="未知可留空"></label>
+  </div>
+  <div id="remain"></div>
+  <hr>
+  <div class="heading"><h3>布局规则</h3><span id="ruleNum"></span></div>
+  <div id="rules"></div>
+  <div id="desc"></div>
+  <hr>
+  <label>线索规则<select id="mode"></select></label>
+  <p id="modeDesc" class="tip"></p>
+  <label id="colorLine" class="check"><input type="checkbox" id="flip">左上角为染色格</label>
+</section>
+<section class="card center">
+  <div class="heading"><h2>棋盘 <span id="coord"></span></h2><div class="edits">
+    <button id="undo" title="Ctrl + Z">撤销</button><button id="redo" title="Ctrl + Y">重做</button><button id="clear">清空</button>
+  </div></div>
+  <div id="board" role="group" aria-label="棋盘"></div>
+  <div class="legend"><span><b class="mark unknown"></b>未知 <strong id="left"></strong></span><span><b class="mark known"></b>已知安全 <strong id="safe"></strong></span><span><b class="mark danger"></b>已标雷 <strong id="mines"></strong></span></div>
+  <div class="entry">
+    <div class="heading"><h3 id="cellLabel">录入线索</h3><label class="check"><input type="checkbox" id="auto">录入后移至下一格</label></div>
+    <div id="inputRow"><select id="tag" aria-label="本格标签"></select><select id="direction" aria-label="视差方向"><option>↔</option><option>↕</option></select><input type="text" id="number" autocomplete="off" inputmode="numeric" maxlength="12" aria-label="数字线索"><button id="commit">填入</button></div>
+    <div id="digits"></div>
+    <div class="actions"><button id="flag">标雷 <kbd>F</kbd></button><button id="star">安全无数字 <kbd>S</kbd></button><button id="erase">擦除 <kbd>Del</kbd></button></div>
+    <p class="tip" id="keyTip"></p>
+  </div>
+</section>
+<section class="card results">
+  <div class="heading"><h2>推理步骤</h2><span class="badge"><i></i>无猜模式</span></div>
+  <button class="primary" id="solve">开始求解 <span>↵</span></button>
+  <div id="summary" aria-live="polite"></div>
+  <div id="moves" hidden>
+    <div class="heading"><button id="prev">‹ 上一步</button><strong id="counter"></strong><button id="next">下一步 ›</button></div>
+    <div id="detail"></div>
+    <button id="accept"></button>
+    <div class="heading listbar"><h3>全部确定步骤</h3><button id="batch">全部记入</button></div>
+    <div id="list"></div>
+  </div>
+  <button id="retry" hidden>延长到 30 秒重新求解</button>
+</section>
+</main>
+<footer class="wrap"><span id="persist">本机自动保存</span><span>离线运行 · 仅使用手动录入的信息</span></footer>
+<dialog id="help">
+<h2>使用说明</h2>
+<ol>
+<li>选择边长和规则。布局规则可多选，未选表示普通布局。总雷数填整盘的雷数，如只知道剩余数，先加上已标雷数。隐藏总数时留空。</li>
+<li>选中格子，按数字键填写。右键或 F 标雷，S 填已知安全格（包括问号和星号），Delete 擦除，方向键移动。安全无数字与数字 0 含义不同。</li>
+<li>数墙可在输入框连写，如 112 表示 1、1、2 三段。视差要选方向。标签关选 #，为每个数字选择对应标签，支持组合标签。染色规则默认左上角未染色。</li>
+<li>按回车或点击求解。绿色勾表示可左键翻开，红旗表示可右键标雷。用上一步、下一步查看，金色边框标出相关格。可将确定结果记入棋盘，安全格暂记为星号。</li>
+<li>在游戏里执行后，回填新数字再求解。求解只依据当前条件，不假设唯一解。限时内未验证的格子不会给出建议。若输入本身错误且仍有解，建议也可能与游戏不符。</li>
+</ol>
+<p>支持 Ctrl + Z 撤销、Ctrl + Y 重做。文本录入可一次粘贴整盘，导出文件保留棋盘和规则。</p>
+<form method="dialog"><button class="primary">知道了</button></form>
+</dialog>
+<dialog id="textDialog">
+<h2>文本录入</h2><p id="format"></p><textarea id="raw" rows="10" spellcheck="false" aria-label="棋盘文本"></textarea><div id="textErr" role="alert"></div>
+<div class="buttons"><button id="cancel">取消</button><button id="importText" class="primary">应用棋盘</button></div>
+</dialog>
+<div id="toast" role="alert" hidden></div>
+<script src="solver.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

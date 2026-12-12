@@ -1,0 +1,1054 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>雷格推演 · 14 种扫雷变体求解器</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#193d38;--muted:#617773;--line:#dce6e1;--green:#116b57;--light:#e4f4ec;--red:#af4336;--orange:#df9b30;font:14px/1.55 "Microsoft YaHei UI","PingFang SC",sans-serif;color:var(--ink);background:#f1f5f2}
+body,h1,h2,h3,p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button,select{cursor:pointer}
+button,input:not([type=checkbox]),select,textarea{background:white;border:1px solid var(--line);border-radius:9px;min-width:0;padding:8px 10px}
+button{font-weight:500;transition:background .12s,border-color .12s}
+button:not(:disabled):hover{border-color:#88b5a6;background:#eff7f3}
+button:disabled{opacity:.42;cursor:default}
+button:active:not(:disabled){transform:translateY(1px)}
+:focus-visible{outline:2px solid #2d9083;outline-offset:2px}
+[hidden]{display:none!important}
+.wrap{width:min(1300px,96%);margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+.toolbar,.heading,.brand,nav,.edits,.legend,.check,.actions,.buttons,footer,#inputRow{display:flex;align-items:center;gap:8px}
+.toolbar,.heading,footer{justify-content:space-between}
+.toolbar{min-height:82px}
+.brand{gap:13px}
+h1{font-size:21px;line-height:1.3;letter-spacing:1.5px}
+small,.tip,#remain,#desc,footer,.check,#ruleNum{font-size:13px;color:var(--muted)}
+nav button{padding:8px 14px}
+nav button:first-child{color:var(--green);background:#edf7f1;border-color:#d9ede2}
+main.wrap{display:grid;grid-template-columns: minmax(260px, 23fr) minmax(405px, 46fr) minmax(290px, 27fr);gap:18px;margin-top:22px;align-items:start}
+.card{background:#fff;border-radius:19px;border:1px solid var(--line);box-shadow:0 4px 15px #183e3205;padding:22px}
+h2{font-size:18px;letter-spacing:.5px}
+h3,label{font-size:14px;font-weight:600}
+label{display:block}
+label select,label input:not([type=checkbox]){margin-top:7px;width:100%;font-weight:400;height:40px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin:18px 0 7px}
+hr{height:1px;border:none;background:var(--line);margin:18px 0}
+#rules{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}
+#rules button{display:flex;align-items:center;gap:7px;padding:7px 6px;font-size:13px}
+#rules b{font:700 14px/24px Consolas,monospace;min-width:25px;text-align:center;background:#f0f4f2;color:#466660;border-radius:6px}
+#rules button[aria-pressed=true]{background:#e4f4eb;color:#105744;border-color:#65aa90;font-weight:bold}
+#rules button[aria-pressed=true] b{background:var(--green);color:#fff}
+#desc{border-radius:9px;background:#f5f8f6;padding:10px 12px;min-height:60px}
+#desc p+p{margin-top:7px}
+.tip{margin-top:10px;line-height:1.65}
+#modeDesc{min-height:43px}
+.check{font-weight:400;cursor:pointer;gap:5px}
+input[type=checkbox]{accent-color:var(--green);width:15px;height:15px;margin:0}
+#colorLine{margin-top:10px}
+#coord,.badge{font-size:12px;vertical-align:middle;border-radius:8px;color:var(--green);background:var(--light);padding:4px 9px}
+#coord{font:600 15px Consolas,monospace;margin-left:6px}
+.edits button,#prev,#next,#batch{padding:5px 10px;font-size:13px}
+#board{display:grid;grid-template-columns:22px repeat(var(--n),minmax(0,1fr));gap:5px;width:min(100%,var(--w));margin:12px auto 18px;padding-right:17px;user-select:none}
+.axis{display:grid;place-items:center;font:600 14px/21px Consolas,monospace;color:#79908b}
+.cell{aspect-ratio:1;display:grid;place-items:center;position:relative;background:#e4ebe8;border:1px solid #d4dfda;box-shadow:0 2px 0 #c6d5cf;border-radius:10px;padding:0;font:600 var(--font)/1 "Segoe UI",sans-serif;color:#234f58}
+.cell.empty:after{content:"";border-radius:50%;background:#b0c3bb;width:5px;height:5px}
+.cell.dyed{background:#c5dad7;border-color:#b5cfcb}
+.cell.filled{background:#fafcfb;border-color:#dce6e1;box-shadow:none}
+.cell.filled.dyed{background:#dff0eb}
+.cell[data-v="1"]{color:#286298}.cell[data-v="2"]{color:#117968}.cell[data-v="3"]{color:#bf513d}.cell[data-v="4"]{color:#74539a}
+.cell.safeCell{color:var(--green);font-size:calc(var(--font) * .83)}
+.cell.mine,.cell.guessMine{color:var(--red);border-color:#f2c2b7;background:#ffebe6;box-shadow:none}
+.cell.guessSafe{color:var(--green);background:#dcf6e5;border-color:#9ed6b3;box-shadow:none}
+.cell svg{width:52%;height:52%}
+.cell.related{border:2px solid var(--orange)}
+.cell.current{outline:3px solid var(--green);outline-offset:1px;z-index:1}
+.cell.guessMine.current{outline-color:var(--red)}
+.cell.selected{outline:3px solid #23836c;outline-offset:0;z-index:1}
+.cell em{font:700 clamp(9px,calc(var(--font) * .4),13px) Consolas,monospace;position:absolute;top:3px;left:5px;color:#4a706a}
+.cell.long span{font-size:calc(var(--font) * .65)}
+.cell.tagged span{padding-top:10px}
+.legend{justify-content:center;gap:20px;color:var(--muted);font-size:13px}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend strong{color:var(--ink);font-family:Consolas,monospace;font-size:15px}
+.mark{display:inline-block;border-radius:4px;width:12px;height:12px;background:#d8e3de}
+.known{background:#fff;border:1.5px solid #89a59b}.danger{background:#ec9d8e}
+.entry{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+#inputRow{margin-top:10px}
+#number{flex:1;width:50px}
+#tag{max-width:43%}
+#commit,#accept{color:var(--green);background:var(--light);border-color:#cce7dc;font-weight:600}
+#digits{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin:10px 0}
+#digits button{font:bold 17px/22px "Segoe UI",sans-serif;padding:6px 1px}
+.actions button{flex:1;padding:7px 0;font-size:13px}
+#flag{color:var(--red)}#star{color:var(--green);flex:1.45}
+kbd{font:12px Consolas,monospace;color:#71847d;background:#eff3f1;border-radius:4px;padding:2px 4px}
+.badge{display:flex;align-items:center;gap:6px;border-radius:20px}
+.badge i{width:7px;height:7px;border-radius:50%;background:#249875}
+.primary{background:var(--green);color:white;border:none;font-weight:bold;padding:12px 20px}
+.primary:not(:disabled):hover{background:#095344}
+#solve{width:100%;font-size:16px;margin:18px 0 14px;padding:13px}
+#solve span{margin-left:8px;opacity:.75}
+#summary{font-size:14px;color:var(--muted)}
+#summary strong{display:block;margin-bottom:4px;color:var(--ink);font-size:16px}
+#summary .error,#textErr{color:var(--red)}
+#summary .placeholder{padding:24px 0 15px;border-top:1px solid var(--line);margin-top:6px}
+.placeholder p{display:flex;gap:10px;margin:16px 0;align-items:baseline}
+.placeholder b{font:700 13px/23px Consolas,monospace;color:var(--green);background:#e9f4ee;text-align:center;border-radius:50%;min-width:23px}
+#moves{margin-top:16px}
+#detail{padding:15px;border-radius:12px;background:#f1f7f4;margin:14px 0 10px;font-size:13px;color:#46615b}
+#detail.mine{background:#fff3ef}
+#detail h3{font-size:19px;color:var(--green);margin-bottom:6px}
+#detail.mine h3{color:var(--red)}
+#counter{font:600 15px Consolas,monospace}
+#accept,#retry{width:100%;padding:10px 5px}
+#retry{margin-top:14px}
+.listbar{margin:21px 0 10px}
+#list{max-height:265px;overflow:auto;scrollbar-width:thin}
+#list button{display:grid;grid-template-columns:36px 48px 1fr 22px;align-items:center;width:100%;border:1px solid transparent;text-align:left;padding:9px 10px;line-height:1.3}
+#list b{font:bold 16px Consolas,monospace}
+#list span{font-size:13px;color:var(--muted)}
+#list button[aria-current=true]{background:#f1f7f4;border-color:#bedbcc}
+#list svg{width:19px;height:19px}
+.red{color:var(--red)}.green{color:var(--green)}
+footer.wrap{padding:16px 4px 24px}
+dialog{width:min(540px,95vw);padding:26px;border:0;color:var(--ink);border-radius:18px;box-shadow:0 20px 70px #102f2940}
+dialog::backdrop{background:#183b3455}
+dialog p,ol{margin:14px 0}ol{padding-left:22px}li{margin-bottom:8px}
+.buttons{justify-content:flex-end;margin-top:12px}
+textarea{width:100%;resize:vertical;font:16px/1.55 Consolas,monospace;white-space:pre}
+#toast{position:fixed;z-index:10;bottom:24px;left:50%;transform:translateX(-50%);border-radius:10px;background:#183b34;color:white;padding:12px 20px;box-shadow:0 6px 22px #20363238}
+@media(max-width:1150px){main.wrap{gap:12px}.card{padding:16px}#rules button{gap:4px}#board{gap:4px}}
+@media(max-width:1030px){main.wrap{grid-template-columns:275px 1fr}.results{grid-column:1/-1}nav button{padding:7px 9px}}
+@media(max-width:760px){main.wrap{display:flex;flex-direction:column;margin-top:10px}.card{width:100%}.toolbar{padding:12px 0;flex-direction:column}nav{gap:5px;flex-wrap:wrap;justify-content:center}nav button{font-size:12px;padding:6px}#rules{grid-template-columns:repeat(3,1fr)}#board{padding-right:6px;gap:4px}.legend{gap:10px}.legend span{gap:3px}.cell{border-radius:6px}kbd{display:none}footer{font-size:11px;flex-wrap:wrap}.check{font-size:12px}.cell em{top:1px;left:2px}}
+
+details{margin-top:9px;max-height:190px;overflow:auto}
+summary{cursor:pointer;color:var(--green);font-weight:600}
+details p{margin-top:6px}
+@media(min-width:1031px) and (max-height:930px){
+  .toolbar{min-height:63px}
+  main.wrap{margin-top:12px}
+  .card{padding:16px}
+  .entry{margin-top:10px;padding-top:10px}
+  #board{margin:4px auto 12px}
+  #inputRow{margin-top:6px}
+  #keyTip{margin-top:5px;font-size:12px}
+  #digits{margin:7px 0}
+  hr{margin:12px 0}
+  #desc{min-height:45px}
+  #rules{margin:9px 0;gap:6px}
+  #rules button{padding:5px 6px}
+  #list{max-height:calc(100vh - 565px)}
+  .pair{margin-top:12px}
+}
+@media(min-width:1031px) and (max-height:785px){
+  .toolbar{min-height:55px}
+  .brand svg{width:35px;height:35px}
+  h1{font-size:18px}
+  .card{padding:13px 16px}
+  #rules button{padding:3px 5px}
+  #rules{gap:5px}
+  #keyTip{display:none}
+  #board{gap:4px}
+  #digits button{padding:3px 0}
+  .actions button{padding:5px 0}
+  #inputRow>*{padding:6px 8px}
+  #desc{padding:6px 9px}
+  #modeDesc{margin-top:6px}
+  .tip,#desc,#remain{font-size:12px}
+  .pair{margin:8px 0 4px}
+  label select,label input:not([type=checkbox]){height:35px;margin-top:5px;padding:5px 9px}
+  #solve{margin:12px 0}
+  #list{max-height:calc(100vh - 535px)}
+}
+
+.cell.inferred:not(.related){border-style:dashed}
+.cell.guessSafe{border-color:#69b496}
+.cell.guessMine{border-color:#dd9482}
+.cell.mine{background:#f9d5cf;border-color:#e5a69c}
+
+
+</style>
+</head>
+<body>
+<header><div class="wrap toolbar">
+  <div class="brand"><svg viewBox="0 0 44 44" width="42" height="42" aria-hidden="true"><rect width="44" height="44" rx="13" fill="#136655"/><path fill="#fff" d="M9 9h11v11H9zm0 15h11v11H9zm15 0h11v11H24z"/><path fill="#ffd075" d="m29.5 6 2.2 6.3 6.3 2.2-6.3 2.2-2.2 6.3-2.2-6.3-6.3-2.2 6.3-2.2z"/></svg>
+    <div><h1>雷格推演</h1><small>14 种扫雷变体求解器</small></div>
+  </div>
+  <nav><button id="demo">载入示例</button><button id="textBtn">文本录入</button><button id="save">导出</button><button id="load">导入</button><input hidden id="file" type="file" accept=".json"><button id="helpBtn">使用说明</button></nav>
+</div></header>
+<main class="wrap">
+<section class="card settings">
+  <h2>关卡设置</h2>
+  <div class="pair">
+    <label>棋盘大小<select id="size"></select></label>
+    <label>总雷数<input id="total" type="number" min="0" placeholder="未知可留空"></label>
+  </div>
+  <div id="remain"></div>
+  <hr>
+  <div class="heading"><h3>布局规则</h3><span id="ruleNum"></span></div>
+  <div id="rules"></div>
+  <div id="desc"></div>
+  <hr>
+  <label>线索规则<select id="mode"></select></label>
+  <p id="modeDesc" class="tip"></p>
+  <label id="colorLine" class="check"><input type="checkbox" id="flip">左上角为染色格</label>
+</section>
+<section class="card center">
+  <div class="heading"><h2>棋盘 <span id="coord"></span></h2><div class="edits">
+    <button id="undo" title="Ctrl + Z">撤销</button><button id="redo" title="Ctrl + Y">重做</button><button id="clear">清空</button>
+  </div></div>
+  <div id="board" role="group" aria-label="棋盘"></div>
+  <div class="legend"><span><b class="mark unknown"></b>未知 <strong id="left"></strong></span><span><b class="mark known"></b>已知安全 <strong id="safe"></strong></span><span><b class="mark danger"></b>已标雷 <strong id="mines"></strong></span></div>
+  <div class="entry">
+    <div class="heading"><h3 id="cellLabel">录入线索</h3><label class="check"><input type="checkbox" id="auto">录入后移至下一格</label></div>
+    <div id="inputRow"><select id="tag" aria-label="本格标签"></select><select id="direction" aria-label="视差方向"><option>↔</option><option>↕</option></select><input type="text" id="number" autocomplete="off" inputmode="numeric" maxlength="12" aria-label="数字线索"><button id="commit">填入</button></div>
+    <div id="digits"></div>
+    <div class="actions"><button id="flag">标雷 <kbd>F</kbd></button><button id="star">安全无数字 <kbd>S</kbd></button><button id="erase">擦除 <kbd>Del</kbd></button></div>
+    <p class="tip" id="keyTip"></p>
+  </div>
+</section>
+<section class="card results">
+  <div class="heading"><h2>推理步骤</h2><span class="badge"><i></i>无猜模式</span></div>
+  <button class="primary" id="solve">开始求解 <span>↵</span></button>
+  <div id="summary" aria-live="polite"></div>
+  <div id="moves" hidden>
+    <div class="heading"><button id="prev">‹ 上一步</button><strong id="counter"></strong><button id="next">下一步 ›</button></div>
+    <div id="detail"></div>
+    <button id="accept"></button>
+    <div class="heading listbar"><h3>全部确定步骤</h3><button id="batch">全部记入</button></div>
+    <div id="list"></div>
+  </div>
+  <button id="retry" hidden>延长到 30 秒重新求解</button>
+</section>
+</main>
+<footer class="wrap"><span id="persist">本机自动保存</span><span>离线运行 · 仅使用手动录入的信息</span></footer>
+<dialog id="help">
+<h2>使用说明</h2>
+<ol>
+<li>选择边长和规则。布局规则可多选，未选表示普通布局。总雷数填整盘的雷数，如只知道剩余数，先加上已标雷数。隐藏总数时留空。</li>
+<li>选中格子，按数字键填写。右键或 F 标雷，S 填已知安全格（包括问号和星号），Delete 擦除，方向键移动。安全无数字与数字 0 含义不同。</li>
+<li>数墙可在输入框连写，如 112 表示 1、1、2 三段。视差要选方向。标签关选 #，为每个数字选择对应标签，支持组合标签。染色规则默认左上角未染色。</li>
+<li>按回车或点击求解。绿色勾表示可左键翻开，红旗表示可右键标雷。用上一步、下一步查看，金色边框标出相关格。可将确定结果记入棋盘，安全格暂记为星号。</li>
+<li>在游戏里执行后，回填新数字再求解。求解只依据当前条件，不假设唯一解。限时内未验证的格子不会给出建议。若输入本身错误且仍有解，建议也可能与游戏不符。</li>
+</ol>
+<p>支持 Ctrl + Z 撤销、Ctrl + Y 重做。文本录入可一次粘贴整盘，导出文件保留棋盘和规则。</p>
+<form method="dialog"><button class="primary">知道了</button></form>
+</dialog>
+<dialog id="textDialog">
+<h2>文本录入</h2><p id="format"></p><textarea id="raw" rows="10" spellcheck="false" aria-label="棋盘文本"></textarea><div id="textErr" role="alert"></div>
+<div class="buttons"><button id="cancel">取消</button><button id="importText" class="primary">应用棋盘</button></div>
+</dialog>
+<div id="toast" role="alert" hidden></div>
+<script>
+'use strict';
+// All routines are self-contained so the same code runs in an offline Worker and Node.
+function mineLogic() {
+  const meta = {
+    Q:['无方','任意 2×2 方块至少有一雷。'],
+    C:['八连通','所有雷通过边或角连成一片。'],
+    T:['无三连','横、竖、两条斜线均不能连续出现三雷。'],
+    D:['对偶','每颗雷恰有一颗上下左右相邻的雷。不同雷对可斜角相邻。'],
+    O:['外部','安全格四向连通。每片雷都能沿上下左右的雷走到边界。'],
+    B:['平衡','每行、每列的雷数相同。'],
+    S:['蛇','雷沿四方向连成一条不分叉、不闭合的路径，允许斜角接触。'],
+    H:['横向','水平方向不能有两颗相邻的雷。'],
+    A:['无马步','不能有两颗雷相距一个马步。'],
+    U:['一元','上下左右相邻的两格不能同为雷，斜角允许。'],
+    "T'":['必三连','每颗雷至少在一段横、竖或斜向连续三雷中。'],
+    "D'":['战舰','每艘战舰为横向或纵向连续 1 至 4 雷，舰间连斜角也不能接触。']
+  };
+  const clues = {
+    V:['普通','数字为周围八格的雷数。'],
+    L:['误差','数字与周围八格实际雷数相差 1。'],
+    M:['多雷','染色格的雷计 2，其他雷计 1。总雷数仍按实际颗数。'],
+    N:['负雷','周围八格中，染色与未染色的雷数之差取绝对值。'],
+    X:['十字','只数上下左右各两格内的雷，中间有雷也继续数。'],
+    W:['数墙','沿八邻格绕一圈，填每段连续雷的长度，顺序不限。例 1 2 可填 12，无雷填 0。'],
+    P:['划分','沿八邻格绕一圈，数连续雷分成几段。全雷算一段。'],
+    E:['视野','向四方看，到雷为止，计可见安全格总数，含自身。'],
+    "X'":['小十字','只数上下左右紧邻四格的雷。'],
+    K:['骑士','只数相距一个马步的雷，即行列距离分别为 1 和 2 或 2 和 1。'],
+    "W'":['最长数墙','环形八邻格中，最长一段连续雷的长度。无雷填 0。'],
+    "E'":['视差','横向与纵向可见安全格数之差。↔ 横向更长，↕ 纵向更长，相等填 0。'],
+    LM:['误差 + 多雷','染色雷计 2，未染色雷计 1，显示值与加权和相差 1。'],
+    MN:['多雷 + 负雷','染色雷数的两倍与未染色雷数之差取绝对值。'],
+    MX:['多雷 + 十字','上下左右各两格内，染色雷计 2，其他雷计 1。'],
+    NX:['负雷 + 十字','上下左右各两格内，染色与未染色雷数之差取绝对值。']
+  };
+  const coord=(i,n)=>String.fromCharCode(65+i%n)+(1+Math.floor(i/n));
+  const ring=[[-1,-1],[-1,0],[-1,1],[0,1],[1,1],[1,0],[1,-1],[0,-1]];
+  const orth=ring.filter((_,i)=>i%2);
+  const knight=ring.filter((_,i)=>!(i%2)).flatMap(([r,c])=>[[2*r,c],[r,2*c]]);
+  const valid=i=>i>=0;
+  const wall=(bits)=>{
+    if(bits.every(Boolean))return [8];
+    const start=bits.indexOf(0),lens=[];
+    let len=0;
+    for(let i=1;i<=8;i++){
+      if(bits[(i+start)%8])len++;
+      else if(len){lens.push(len);len=0}
+    }
+    return lens.sort((a,b)=>a-b);
+  };
+  function normalize(k,v,n) {
+    let s=String(v).normalize('NFKC').trim().replace(/[←→]/g,'↔').replace(/[↑↓]/g,'↕');
+    if(!Object.hasOwn(clues,k))throw Error('未知线索类型 '+k);
+    if(k==='W'){
+      s=s.replace(/[ ,，、.·+]/g,'');
+      if(s==='0')return s;
+      if(!/^[1-8]{1,4}$/.test(s)||[...s].reduce((a,x)=>a+Number(x),0)+(s.length>1?s.length:0)>8)
+        throw Error('数墙请填各段长度，如 12、111 或 0');
+      return [...s].sort().join('');
+    }
+    if(k==="E'"){
+      if(/^[↔↕]?0[↔↕]?$/.test(s))return '0';
+      if(/^[1-9]\d?[↔↕]$/.test(s))s=s.at(-1)+s.slice(0,-1);
+      if(!/^[↔↕][1-9]\d?$/.test(s)||Number(s.slice(1))>=n)throw Error('视差请填 ↔2、↕1 或 0');
+      return s;
+    }
+    const max={V:8,L:9,M:12,N:4,X:8,W:8,P:4,E:2*n-1,"X'":4,K:8,"W'":8,LM:13,MN:8,MX:12,NX:4};
+    if(!/^\d{1,2}$/.test(s)||Number(s)>max[k]||(k==='E'&&Number(s)<1))
+      throw Error(clues[k][0]+' 允许的范围为 '+(k==='E'?1:0)+' 至 '+max[k]);
+    return String(Number(s));
+  }
+  function validate(p) {
+    const {n,total,rules,cells,mode,flip}=p;
+    if(!Number.isInteger(n)||n<2||n>12)throw Error('边长应为 2 至 12 的整数');
+    if(total!==null&&(!Number.isInteger(total)||total<0||total>n*n))throw Error('总雷数应在 0 至 '+n*n+' 之间');
+    if(!Array.isArray(rules)||rules.some(x=>typeof x!=='string'||!Object.hasOwn(meta,x)))throw Error('布局规则无效');
+    if(typeof mode!=='string'||(!Object.hasOwn(clues,mode)&&mode!=='#')||typeof flip!=='boolean')throw Error('请检查线索模式和染色设置');
+    if(!Array.isArray(cells)||cells.length!==n*n)throw Error('棋盘格数不匹配');
+    cells.forEach((s,i)=>{
+      if(['.','F','*'].includes(s))return;
+      if(typeof s!=='string')throw Error('格子格式无效');
+      const [k,v]=s.split(':');
+      if(mode!=='#'&&k!==mode)throw Error(coord(i,n)+' 的标签与全局规则不符');
+      if(s!==k+':'+normalize(k,v,n))throw Error(coord(i,n)+' 线索格式无效');
+    });
+  }
+  function geometry(n) {
+    const ids=Array.from({length:n*n},(_,i)=>i);
+    function at(i,[a,b],d=1){
+      const r=Math.floor(i/n)+a*d,c=i%n+b*d;
+      return r>=0&&r<n&&c>=0&&c<n?r*n+c:-1;
+    }
+    function rays(i){return orth.map(dir=>{
+      const ray=[];
+      for(let d=1;at(i,dir,d)>=0;d++)ray.push(at(i,dir,d));
+      return ray;
+    })}
+    function area(i,k){
+      if(k==='E'||k==="E'")return rays(i).flat();
+      if(k==='K')return knight.map(d=>at(i,d)).filter(valid);
+      if(k==="X'")return orth.map(d=>at(i,d)).filter(valid);
+      if(k.includes('X'))return orth.flatMap(d=>[at(i,d),at(i,d,2)]).filter(valid);
+      return ring.map(d=>at(i,d)).filter(valid);
+    }
+    return {ids,at,rays,area};
+  }
+  function solve(p,ms=6000,progress=()=>{}) {
+    validate(p);
+    const {n,total,cells,rules,flip}=p,{ids,at,rays,area}=geometry(n);
+    const has=k=>rules.includes(k), label=i=>coord(i,n);
+    const initial=Int8Array.from(cells,x=>x==='.'?-1:x==='F'?1:0);
+    const graph=ids.map(i=>area(i,"X'")), all8=ids.map(i=>area(i,'V'));
+    const edge=ids.filter(i=>graph[i].length<4);
+    const constraints=[],watch=ids.map(()=>[]),globals=[],weights=new Float64Array(ids.length);
+    const steps=[];
+    let changes=0,nodes=0,record=false,why,conflict,queue,dirty,board;
+    const start=performance.now(),end=start+ms;
+    function add(scope,name,run,priority=0,focus=scope,global=false) {
+      const id=constraints.length;
+      constraints.push({scope,name,run,focus});
+      if(global)globals.push(id);
+      else for(const i of scope){watch[i].push(id);weights[i]+=priority}
+    }
+    function enqueue(id){if(!dirty[id]){dirty[id]=1;queue.push(id)}}
+    function put(i,v){
+      if(board[i]!==-1)return board[i]===v;
+      board[i]=v;changes++;
+      if(record) {
+        const c=constraints[why];
+        steps.push({i,v,source:c.name,focus:c.focus,kind:'direct'});
+      }
+      for(const id of watch[i])enqueue(id);
+      return true;
+    }
+    // Each mask is a complete admissible assignment for a small neighbourhood.
+    function table(scope,name,test,priority=1,focus=scope) {
+      const masks=[];
+      for(let mask=0;mask<1<<scope.length;mask++)
+        if(test(scope.map((_,j)=>(mask>>j)&1)))masks.push(mask);
+      add(scope,name,()=>{
+        let ones=0,zeros=0;
+        for(let j=0;j<scope.length;j++){
+          const x=board[scope[j]];
+          if(x===1)ones|=1<<j;
+          if(x===0)zeros|=1<<j;
+        }
+        let both=0,all=-1;
+        for(const m of masks)if(!(m&zeros)&&(m&ones)===ones){both|=m;all&=m}
+        if(all===-1)return false;
+        for(let j=0;j<scope.length;j++){
+          if(((both^all)>>j&1)===0&&!put(scope[j],all>>j&1))return false;
+        }
+        return true;
+      },priority,focus);
+    }
+    function count(scope,lo,hi,name,priority=1,focus=scope){
+      add(scope,name,()=>{
+        let mines=0,free=0;
+        for(const i of scope){mines+=board[i]===1;free+=board[i]===-1}
+        if(mines>hi||mines+free<lo)return false;
+        if(free&&(mines===hi||mines+free===lo))
+          for(const i of scope)if(board[i]===-1)put(i,mines===hi?0:1);
+        return true;
+      },priority,focus);
+    }
+    function sight(i,k,v,name){
+      const lines=rays(i),options=[];
+      const target=k==='E'?Number(v)-1:v==='0'?0:Number(v.slice(1))*(v[0]==='↔'?1:-1);
+      // N, E, S, W. A ray ends at its first mine, or at the board edge.
+      for(let a=0;a<=lines[0].length;a++)for(let b=0;b<=lines[1].length;b++)
+      for(let c=0;c<=lines[2].length;c++){
+        const d=k==='E'?target-a-b-c:target+a+c-b;
+        if(d>=0&&d<=lines[3].length)options.push([a,b,c,d]);
+      }
+      add(lines.flat(),name,()=>{
+        const domains=lines.map(line=>{
+          let mask=0;
+          for(let j=0;j<=line.length;j++){
+            if(board[line[j]]!==0)mask|=1<<j;
+            if(board[line[j]]===1)break;
+          }
+          return mask;
+        });
+        const ok=[0,0,0,0];
+        outer:for(const o of options){
+          for(let t=0;t<4;t++)if(!(domains[t]>>o[t]&1))continue outer;
+          for(let t=0;t<4;t++)ok[t]|=1<<o[t];
+        }
+        if(!ok[0])return false;
+        for(let t=0;t<4;t++){
+          const m=ok[t],min=31-Math.clz32(m&-m),line=lines[t];
+          for(let j=0;j<min;j++)if(!put(line[j],0))return false;
+          if(!(m&(m-1))&&min<line.length&&!put(line[min],1))return false;
+        }
+        return true;
+      },5,[i]);
+    }
+    for(const i of ids)if(cells[i].includes(':')){
+      const [k,v]=cells[i].split(':'),s=area(i,k),name=label(i)+' 的'+clues[k][0]+'线索 '+v;
+      if(k==='E'||k==="E'"){sight(i,k,v,name);continue}
+      const positions=ring.map(d=>s.indexOf(at(i,d)));
+      table(s,name,bits=>{
+        if(['W','P',"W'"].includes(k)){
+          const runs=wall(positions.map(j=>bits[j]||0));
+          return (k==='W'?runs.join('')||'0':String(k==='P'?runs.length:runs.at(-1)||0))===v;
+        }
+        let z=0;
+        for(let j=0;j<s.length;j++)if(bits[j]){
+          const dyed=(Math.floor(s[j]/n)+s[j]%n+Number(flip))%2;
+          z+=dyed?(k.includes('M')?2:1)*(k.includes('N')?-1:1):1;
+        }
+        return k.includes('L')?Math.abs(z-Number(v))===1:Math.abs(z)===Number(v);
+      },9,[i]);
+    }
+    const triples=ids.map(()=>[]);
+    for(const i of ids){
+      // In a planar grid a diagonal pair of safe cells cannot be joined
+      // without separating the other diagonal from the common exterior.
+      if(has('O')&&i%n<n-1&&i<n*(n-1))
+        table([i,i+1,i+n,i+n+1],'外部 · '+label(i)+' 起的 2×2 不能黑白交错',
+          ([a,b,c,d])=>a!==d||b!==c||a===b,0);
+      if(has('Q')&&i%n<n-1&&i<n*(n-1))
+        count([i,i+1,i+n,i+n+1],1,4,'无方 · '+label(i)+' 起的 2×2 区域至少一雷');
+      if(has('D'))table([i,...graph[i]],'对偶 · '+label(i)+' 若为雷，四邻恰有一雷',
+        ([x,...a])=>!x||a.reduce((u,v)=>u+v,0)===1);
+      if(has('S'))table([i,...graph[i]],'蛇 · '+label(i)+' 若为雷，四邻有一至两雷',
+        ([x,...a])=>!x||[1,2].includes(a.reduce((u,v)=>u+v,0)));
+      for(const k of ['U','A','H',"D'"])if(has(k)){
+        const dirs=k==='U'?orth:k==='A'?knight:k==='H'?[[0,1]]:ring.filter((_,j)=>j%2===0);
+        for(const d of dirs){
+          const j=at(i,d);
+          if(j>i)count([i,j],0,1,meta[k][0]+' · '+label(i)+' 与 '+label(j)+' 不能同为雷');
+        }
+      }
+      for(const d of ring.slice(2,6)){
+        if(at(i,d,2)<0)continue;
+        const line=[i,at(i,d),at(i,d,2)];
+        if(has('T'))count(line,0,2,'无三连 · '+line.map(label).join('、')+' 至多两雷');
+        if(has("T'"))for(const j of line)triples[j].push(line);
+        if(has("D'")&&(!d[0]||!d[1])&&at(i,d,4)>=0)
+          count([...line,at(i,d,3),at(i,d,4)],0,4,'战舰 · 连续长度最多为 4');
+      }
+    }
+    if(has("T'"))for(const i of ids){
+      const lines=triples[i];
+      add([...new Set([i,...lines.flat()])],'必三连 · '+label(i)+' 若为雷，必须属于至少一组三连',()=>{
+        if(board[i]===0)return true;
+        const options=lines.filter(l=>l.every(j=>board[j]!==0));
+        if(!options.length)return put(i,0);
+        if(board[i]===1)for(const j of options[0])
+          if(options.every(l=>l.includes(j))&&!put(j,1))return false;
+        return true;
+      },0.2);
+    }
+    if(has('B')){
+      const lines=Array.from({length:n},(_,r)=>[ids.slice(n*r,n*(r+1)),ids.filter(i=>i%n===r)]).flat();
+      if(total!==null){
+        if(total%n)return {status:'conflict',steps:[],source:'平衡要求总雷数是边长的整数倍'};
+        lines.forEach((s,i)=>count(s,total/n,total/n,'平衡 · 第 '+(1+(i>>1))+(i%2?' 列':' 行')+' 恰有 '+total/n+' 雷'));
+      }else add(ids,'平衡 · 各行各列雷数相等',()=>{
+        const ranges=lines.map(s=>[s.filter(i=>board[i]===1).length,s.filter(i=>board[i]!==0).length]);
+        const min=Math.max(...ranges.map(r=>r[0])),max=Math.min(...ranges.map(r=>r[1]));
+        if(min>max)return false;
+        for(let j=0;j<lines.length;j++){
+          const [a,b]=ranges[j];
+          if(a===max||b===min)for(const i of lines[j])if(board[i]===-1)put(i,a===max?0:1);
+        }
+        return true;
+      },0,[],true);
+    }
+    if(total!==null)count(ids,total,total,'全盘恰有 '+total+' 颗雷',0,[]);
+
+    // In the graph of possible cells, a cut vertex separating two
+    // required vertices is required too. Outside is a virtual border vertex.
+    function connect(adj,value,outside,name){
+      const root=ids.length;
+      if(outside){
+        adj=adj.map((a,i)=>edge.includes(i)?[...a,root]:a);
+        adj.push(edge);
+      }
+      add(ids,name,()=>{
+        const first=outside?root:board.indexOf(value);
+        if(first<0)return true;
+        const seen=new Int16Array(root+1),low=new Int16Array(root+1);
+        let time=0;
+        function visit(u,parent){
+          seen[u]=low[u]=++time;
+          let required=board[u]===value;
+          for(const v of adj[u]){
+            if(v===parent||board[v]===1-value)continue;
+            if(seen[v])low[u]=Math.min(low[u],seen[v]);
+            else{
+              const sub=visit(v,u);
+              low[u]=Math.min(low[u],low[v]);
+              if(sub&&low[v]>=seen[u]&&u!==root)put(u,value);
+              required=required||sub;
+            }
+          }
+          return required;
+        }
+        visit(first,-1);
+        for(const i of ids)if(!seen[i]&&!put(i,1-value))return false;
+        return true;
+      },0,[],true);
+    }
+    if(has('C'))connect(all8,1,false,'八连通 · 雷必须连成一片');
+    if(has('O')){
+      connect(graph,0,false,'外部 · 安全格需要四向连通');
+      connect(graph,1,true,'外部 · 每片雷都要能走到边界');
+    }
+    if(has('S')){
+      connect(graph,1,false,'蛇 · 所有雷必须四向连通');
+      add(ids,'蛇 · 不能闭环，且恰好有两个端点',()=>{
+        const group=new Int16Array(ids.length).fill(-1);
+        function walk(i,parent,g){
+          if(group[i]!==-1)return false;
+          group[i]=g;
+          for(const j of graph[i])if(j!==parent&&board[j]===1&&!walk(j,i,g))return false;
+          return true;
+        }
+        let ends=0;
+        const possible=[];
+        for(const i of ids)if(board[i]===1&&group[i]===-1&&!walk(i,-1,i))return false;
+        for(const i of ids)if(board[i]!==0){
+          const near=graph[i].filter(j=>board[j]===1);
+          if(board[i]===-1&&near.length===2&&group[near[0]]===group[near[1]]){
+            put(i,0);continue;
+          }
+          const available=graph[i].filter(j=>board[j]!==0).length;
+          if(near.length<=1&&available)possible.push(i);
+          if(board[i]===1&&available===1)ends++;
+        }
+        if(ends>2||possible.length<2)return false;
+        if(possible.length===2)for(const i of possible)put(i,1);
+        if(ends===2)for(const i of possible){
+          const avail=graph[i].filter(j=>board[j]!==0);
+          if(board[i]===-1&&avail.length===1)put(i,0);
+          else if(board[i]===1&&avail.length===2)for(const j of avail)put(j,1);
+        }
+        return true;
+      },0,[],true);
+    }
+    function propagate(b,changed){
+      board=b;queue=[];dirty=new Uint8Array(constraints.length);
+      if(changed==null){
+        for(let id=0;id<constraints.length;id++)enqueue(id);
+      }else for(const id of watch[changed])enqueue(id);
+      let pos=0;
+      function check(id){
+        why=id;dirty[id]=0;
+        if(constraints[id].run())return true;
+        conflict=constraints[id];return false;
+      }
+      while(true){
+        while(pos<queue.length)if(!check(queue[pos++]))return false;
+        const before=changes; for(const id of globals)if(!check(id))return false;
+        if(pos===queue.length&&changes===before)return true;
+      }
+    }
+    const timeout=Symbol('timeout');
+    let deadline=end;
+    function find(b,changed,opposite){
+      if((++nodes&63)===0&&performance.now()>deadline)throw timeout;
+      if(!propagate(b,changed))return null;
+      let best=-1,score=-1,flags=0,free=0;
+      for(const i of ids){
+        if(b[i]!==-1){flags+=b[i];continue}
+        free++;
+        let s=weights[i];
+        for(const j of graph[i]){
+          if(b[j]===1)s+=has('S')?14:has('D')?6:1;
+          else if(b[j]===0)s+=0.3;
+        }
+        if(s>score){best=i;score=s}
+      }
+      if(best<0)return b;
+      let v=Number(total!==null&&(total-flags)*2>=free);
+      if(has('S')&&graph[best].some(j=>b[j]===1))v=1;
+      if(opposite&&opposite[best]>=0)v=1-opposite[best];
+      if(has('O')&&weights[best]===0){
+        const adj=graph[best],border=adj.length<4;
+        v=Number((border||adj.some(j=>b[j]===1))&&(total===null||3*(total-flags)>=free));
+      }
+      const alt=b.slice();
+      b[best]=v;alt[best]=1-v;
+      return find(b,best,opposite)||find(alt,best,opposite);
+    }
+    const base=initial.slice();
+    record=true;
+    const ok=propagate(base,null);
+    record=false;
+    const result=(status,extra={})=>({status,steps:status==='ok'||status==='partial'?steps:[],nodes,ms:Math.round(performance.now()-start),...extra});
+    if(!ok)return result('conflict',{source:conflict.name,focus:conflict.focus});
+    // Verify that the puzzle itself is satisfiable before showing any deduction.
+    let witness;
+    try{witness=find(base.slice(),null,null)}
+    catch(e){if(e===timeout)return result('timeout');throw e}
+    if(!witness)return result('conflict');
+    const undecided=ids.filter(i=>base[i]===-1).sort((a,b)=>weights[b]-weights[a]);
+    const pending=new Set(undecided);
+    const altBias=witness.slice();
+    let last=start;
+    // A second full witness can discharge many cells at once. Failed searches
+    // prove a move only when the entire opposite branch was exhausted.
+    for(let pass=0;pass<2&&pending.size;pass++){
+      for(const i of pending){
+        const now=performance.now();
+        if(now>=end)break;
+        if(now-last>150){progress({left:pending.size,found:steps.length,nodes});last=now}
+        deadline=pass?end:Math.min(end,now+Math.max(60,ms/18));
+        const b=base.slice();b[i]=1-witness[i];
+        const before=nodes;
+        let other;
+        try{other=find(b,i,altBias)}
+        catch(e){if(e===timeout)continue;throw e}
+        if(other){
+          for(const j of pending)if(other[j]!==witness[j]){pending.delete(j);altBias[j]=-1}
+        }else{
+          const immediate=nodes===before+1;
+          const step={i,v:witness[i],kind:immediate?'contradiction':'search',
+            source:immediate?conflict.name:'全部已知条件',focus:immediate?conflict.focus:[],branches:nodes-before};
+          if(immediate){
+            // Replay the rejected assumption for a short, checkable proof.
+            const trial=base.slice(),offset=steps.length;
+            trial[i]=1-witness[i];record=true;
+            propagate(trial,i);
+            record=false;
+            step.trace=steps.splice(offset);
+          }
+          steps.push(step);
+          pending.delete(i);
+          // Subsequent moves may now have a simple local explanation.
+          const offset=steps.length;
+          base[i]=witness[i];record=true;
+          if(!propagate(base,i))throw Error('内部验证失败，已停止显示步骤');
+          record=false;
+          for(let j=offset;j<steps.length;j++)pending.delete(steps[j].i);
+        }
+      }
+    }
+    return result(pending.size?'partial':'ok',{unverified:pending.size,
+      ambiguous:ids.filter(i=>base[i]===-1).length-pending.size});
+  }
+  return {solve,normalize,validate,coord,meta,clues,geometry};
+}
+if(typeof module!=='undefined')module.exports=mineLogic();
+
+
+
+
+</script>
+<script>
+'use strict';
+const engine=mineLogic(), {meta,clues,normalize,validate,geometry}=engine;
+const $=id=>document.getElementById(id);
+const flagIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 2h2v1c6 3 7-3 13 0v11c-6-3-7 3-13 0v6h5v2H2v-2h4z"/></svg>';
+const checkIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5 11-11" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const blank=n=>({n,total:null,rules:[],mode:'V',flip:false,cells:Array(n*n).fill('.')});
+const storeKey='mineLogic.v1';
+let p=blank(6),selected=0,worker=null,res=null,index=0,timer,tag='V';
+const past=[],future=[];
+try{
+  const saved=localStorage.getItem(storeKey);
+  if(saved){const s=JSON.parse(saved);validate(s);p=s}
+}catch{$('persist').textContent='请用导出功能保存进度'}
+function message(s){
+  clearTimeout(timer);$('toast').textContent=s;$('toast').hidden=false;
+  timer=setTimeout(()=>$('toast').hidden=true,3200);
+}
+function stop(){
+  if(worker)worker.terminate();
+  worker=null;$('solve').innerHTML='开始求解 <span>↵</span>';
+}
+function reset(){stop();res=null;index=0}
+function apply(next,sel=selected,history=true){
+  validate(next);
+  if(history){past.push([p,selected]);if(past.length>150)past.shift();future.length=0}
+  p=next;selected=Math.min(sel,p.cells.length-1);reset();
+  try{localStorage.setItem(storeKey,JSON.stringify(p))}catch{$('persist').textContent='无法自动保存，请及时导出'}
+  render();
+}
+function travel(src,dest){
+  if(!src.length)return;
+  dest.push([p,selected]);const [s,i]=src.pop();apply(s,i,false);
+}
+const label=i=>engine.coord(i,p.n);
+const count=x=>p.cells.filter(c=>c===x).length;
+const clueType=()=>p.mode==='#'?tag:p.mode;
+const move=()=>res?.steps?.[index];
+const hasInput=()=>p.cells.some(c=>c!=='.');
+function fillSelect(el,list){
+  for(const [k,name] of list)el.add(new Option(name,k));
+}
+fillSelect($('size'),[5,6,7,8,2,3,4,9,10,11,12].map(n=>[n,n+' × '+n]));
+const options=Object.entries(clues).map(([k,[name]])=>[k,k+'  '+name]);
+fillSelect($('mode'),[...options.slice(0,8),['#',"# / #'  标签混合"],...options.slice(8)]);
+fillSelect($('tag'),options);
+for(const [k,[name,tip]] of Object.entries(meta)){
+  const b=document.createElement('button');
+  b.innerHTML='<b>'+k+'</b>'+name;b.title=tip;b.dataset.rule=k;
+  b.onclick=()=>apply({...p,rules:p.rules.includes(k)?p.rules.filter(x=>x!==k):[...p.rules,k]});
+  $('rules').append(b);
+}
+function settings(){
+  $('size').value=p.n;$('mode').value=p.mode;$('total').value=p.total??'';$('total').max=p.n*p.n;
+  $('remain').textContent=p.total===null?'不使用总雷数参与推理':'剩余雷数 '+(p.total-count('F'))+'  /  总雷数 '+p.total;
+  $('ruleNum').textContent=p.rules.length?'已选 '+p.rules.length+' 项':'可多选';
+  for(const b of $('rules').children)b.setAttribute('aria-pressed',p.rules.includes(b.dataset.rule));
+  $('desc').innerHTML=p.rules.length?p.rules.map(k=>'<p><b>'+k+'</b> '+meta[k][1]+'</p>').join(''):'未选规则时使用普通布局。将鼠标悬停在规则上可查看说明。';
+  $('flip').checked=p.flip;
+  $('colorLine').hidden=p.mode!=='#'&&!/[MN]/.test(p.mode);
+  $('undo').disabled=!past.length;$('redo').disabled=!future.length;
+  $('clear').disabled=!hasInput();
+}
+function draw(){
+  const n=p.n,board=$('board'),step=move(),lookup=new Map((res?.steps||[]).map((s,j)=>[s.i,j]));
+  const focus=new Set(step?.focus||res?.focus||[]);
+  const showColor=p.mode==='#'||/[MN]/.test(p.mode);
+  board.replaceChildren();
+  const cap=innerWidth>1030?Math.max(337,innerHeight-380):490;
+  board.style.setProperty('--n',n);board.style.setProperty('--w',Math.min(cap,490,n*81+40)+'px');
+  const size=Math.min(32,(board.clientWidth-40-5*n)/n*.51);
+  board.style.setProperty('--font',size+'px');
+  function axis(t){let a=document.createElement('div');a.className='axis';a.textContent=t;board.append(a)}
+  axis('');for(let j=0;j<n;j++)axis(String.fromCharCode(j+65));
+  p.cells.forEach((s,i)=>{
+    const r=Math.floor(i/n),c=i%n;
+    if(!c)axis(r+1);
+    const b=document.createElement('button'),[k,v]=s.split(':'),j=lookup.get(i);
+    b.className='cell';b.dataset.i=i;b.tabIndex=-1;
+    const css=x=>b.classList.add(x);
+    let info='未知';
+    if(showColor&&(r+c+Number(p.flip))%2)css('dyed');
+    if(j!==undefined){
+      const mine=res.steps[j].v;
+      css('inferred');css(mine?'guessMine':'guessSafe');b.innerHTML=mine?flagIcon:checkIcon;
+      info='第 '+(j+1)+' 步 · '+(mine?'确定有雷':'确定安全');
+      if(j===index)css('current');
+    }else if(s==='.'){css('empty')}
+    else if(s==='F'){css('mine');b.innerHTML=flagIcon;info='已标雷'}
+    else if(s==='*'){css('filled');css('safeCell');b.textContent='✳';info='安全无数字'}
+    else{
+      css('filled');b.dataset.v=v;
+      const txt=k==='W'?[...v].join('·'):v;
+      if(txt.length>1)css('long');
+      if(p.mode==='#'){css('tagged');const em=document.createElement('em');em.textContent=k;b.append(em)}
+      const num=document.createElement('span');num.textContent=txt;
+      if(txt.length>3)num.style.fontSize=Math.min(size*.58,(size*1.75)/(txt.length*.52))+'px';
+      b.append(num);info=clues[k][0]+' '+txt;
+    }
+    if(focus.has(i)&&i!==step?.i)css('related');
+    if(i===selected&&i!==step?.i)css('selected');
+    b.title=label(i)+' · '+info;b.setAttribute('aria-label',b.title);
+    b.onclick=()=>{if(j!==undefined)jump(j);else choose(i)};
+    b.oncontextmenu=e=>{e.preventDefault();choose(i);writeCell(p.cells[i]==='F'?'.':'F',false)};
+    board.append(b);
+  });
+  $('left').textContent=count('.');$('safe').textContent=p.cells.length-count('.')-count('F');$('mines').textContent=count('F');
+}
+function editor(){
+  const s=p.cells[selected];
+  if(p.mode==='#'&&s.includes(':'))tag=s.split(':')[0];
+  $('coord').textContent=label(selected);$('cellLabel').textContent='录入 '+label(selected);
+  $('tag').value=tag;$('tag').hidden=p.mode!=='#';
+  const v=s.split(':')[1]||'';
+  $('number').value=v.replace(/[↔↕]/,'');
+  $('direction').value=v.startsWith('↕')?'↕':'↔';
+  inputMode();
+}
+function inputMode(){
+  const k=clueType();
+  $('modeDesc').textContent=(p.mode==='#'?'逐格选择标签。当前为 '+k+'。':'')+clues[k][1];
+  $('direction').hidden=k!=="E'";
+  $('number').placeholder=k==='W'?'连续雷长度，如 112':'输入线索数字';
+  $('keyTip').textContent=k==='W'?'多段数墙请在输入框连写并按回车。':'点格子后可直接按数字键，右键标雷。多位数用输入框。';
+  for(const b of $('digits').children){
+    try{normalize(k,(k==="E'"?'↔':'')+b.textContent,p.n);b.disabled=false}catch{b.disabled=true}
+  }
+}
+function choose(i){selected=i;draw();editor()}
+function writeCell(value,advance=$('auto').checked){
+  const cells=p.cells.slice();cells[selected]=value;
+  const next=advance?(selected+1)%cells.length:selected;
+  if(value!==p.cells[selected])apply({...p,cells},next);else choose(next);
+}
+function number(v){
+  try{
+    const k=clueType();
+    const prefix=k==="E'"&&!/[↔↕]/.test(v)?$('direction').value:'';
+    writeCell(k+':'+normalize(k,prefix+v,p.n));
+    $('number').blur();
+  }catch(e){message(e.message)}
+}
+for(let i=0;i<=9;i++){
+  const b=document.createElement('button');b.textContent=i;b.onclick=()=>number(String(i));$('digits').append(b);
+}
+$('tag').onchange=()=>{tag=$('tag').value;inputMode()};
+$('commit').onclick=()=>number($('number').value);
+$('number').onfocus=()=>$('number').select();
+$('flag').onclick=()=>writeCell('F');
+$('star').onclick=()=>writeCell('*');
+$('erase').onclick=()=>writeCell('.',false);
+$('undo').onclick=()=>travel(past,future);$('redo').onclick=()=>travel(future,past);
+$('clear').onclick=()=>apply({...p,cells:blank(p.n).cells},0);
+$('size').onchange=()=>{
+  const n=Number($('size').value);
+  if(hasInput()&&!confirm('更改尺寸会清空当前棋盘，可撤销。继续吗？')){settings();return}
+  apply({...p,n,cells:blank(n).cells,total:null},0);
+};
+$('total').onchange=()=>{
+  const e=$('total');
+  try{
+    if(e.validity.badInput)throw Error('请输入整数');
+    const total=e.value===''?null:Number(e.value);
+    if(total!==p.total)apply({...p,total});
+  }catch(err){reset();render();message(err.message+'，已恢复原值。')}
+};
+$('flip').onchange=()=>apply({...p,flip:$('flip').checked});
+$('mode').onchange=()=>{
+  const mode=$('mode').value;
+  if(mode==='#'){tag=p.mode;apply({...p,mode});return}
+  const converted=p.cells.map(c=>{
+    if(!c.includes(':'))return c;
+    try{return mode+':'+normalize(mode,c.split(':')[1],p.n)}catch{return '*'}
+  });
+  const lost=converted.filter((v,i)=>v==='*'&&p.cells[i]!=='*').length;
+  if((lost||p.mode==='#'&&p.cells.some(c=>c.includes(':')))&&!confirm('将所有数字改为同一线索类型。'+(lost?lost+' 个不兼容的数字会改为安全无数字。':'')+'继续吗？')){settings();return}
+  apply({...p,mode,cells:converted});
+};
+function render(){settings();draw();editor();results()}
+function jump(j){
+  if(!res||j<0||j>=res.steps.length)return;
+  index=j;choose(move().i);results();
+}
+function results(){
+  const m=$('summary'),s=move();
+  $('moves').hidden=!s;$('retry').hidden=!['timeout','partial'].includes(res?.status);
+  function show(title,body,bad=false){
+    m.replaceChildren();const h=document.createElement('strong');h.textContent=title;
+    if(bad)h.className='error';m.append(h,body);
+  }
+  if(!res){
+    m.innerHTML='<div class="placeholder"><strong>如何开始</strong><p><b>1</b>设置棋盘大小、总雷数和规则。</p><p><b>2</b>点选格子，填入已知数字、安全格和已标雷。</p><p><b>3</b>点击求解，逐步查看可翻开的格子和确定的雷。</p><p>可先载入示例。点击求解后的虚线格，就能查看对应步骤。</p></div>';
+    return;
+  }
+  if(res.status==='busy')return show('正在验证可能的雷局…',res.progress||'先检查已知条件是否相容。');
+  if(res.status==='error')return show('无法求解',res.source,true);
+  if(res.status==='conflict')return show('已知条件互相矛盾',(res.source?'发现冲突的条件为「'+res.source+'」。':'没有满足全部条件的布局。')+'请检查数字、标雷、染色和总雷数。',true);
+  if(res.status==='timeout')return show('还未验证出可行布局','本次已达时限，暂不推荐任何操作。可延长时间再试。');
+  const incomplete=res.status==='partial',mines=res.steps.filter(x=>x.v).length;
+  if(!s){
+    if(incomplete)return show('本次验证未完成',res.unverified+' 格超时未决，请勿猜测。');
+    if(!count('.'))return show('棋盘已填完','已录入的信息符合所选规则。');
+    return show('当前没有确定步骤','对每个未知格，都有符合条件的有雷和无雷布局。请补充新线索或核对规则，避免猜测。');
+  }
+  show('可翻开 '+(res.steps.length-mines)+' 格 · 可标 '+mines+' 雷',
+    incomplete?'尚有 '+res.unverified+' 格超时未决，以下步骤均已证明。':
+    res.ambiguous?'另有 '+res.ambiguous+' 格尚不确定，翻开后请回填新线索。':'当前信息足以判断所有未知格。');
+  $('counter').textContent=(index+1)+' / '+res.steps.length;
+  $('prev').disabled=!index;$('next').disabled=index===res.steps.length-1;
+  const detail=$('detail');detail.className=s.v?'mine':'';
+  const h=document.createElement('h3');h.textContent=label(s.i)+' · '+(s.v?'右键标雷':'左键翻开');
+  const opp=s.v?'安全格':'雷';
+  const explanation=s.kind==='direct'?'根据「'+s.source+'」，结合已知格和前面的推断，这格只能是'+(s.v?'雷':'安全格')+'。':
+    s.kind==='contradiction'?'若把这格当作'+opp+'，继续推理会违反「'+s.source+'」。':
+    '假设这里是'+opp+'，搜索了 '+s.branches+' 个节点，没有一种布局能同时满足已知线索和规则。';
+  detail.replaceChildren(h,explanation);
+  if(s.trace?.length){
+    const box=document.createElement('details'),title=document.createElement('summary');
+    title.textContent='展开反证过程（假设'+label(s.i)+'是'+opp+'）';
+    box.append(title);
+    for(const t of s.trace){
+      const line=document.createElement('p');
+      line.textContent='由「'+t.source+'」得 '+label(t.i)+(t.v?' 有雷。':' 安全。');
+      box.append(line);
+    }
+    const last=document.createElement('p');last.textContent='与「'+s.source+'」矛盾，排除假设。';
+    box.append(last);detail.append(box);
+  }
+  $('accept').textContent='将 '+label(s.i)+' 记为'+(s.v?'雷':'安全格');
+  const list=$('list');list.replaceChildren();
+  res.steps.forEach(({i,v},j)=>{
+    const b=document.createElement('button');
+    b.innerHTML='<span>'+String(j+1).padStart(2,'0')+'</span><b>'+label(i)+'</b>'+(v?'标雷':'翻开')+(v?flagIcon:checkIcon);
+    b.className=v?'red':'green';b.setAttribute('aria-current',j===index);b.onclick=()=>jump(j);
+    list.append(b);
+  });
+  const cur=list.children[index];list.scrollTop=Math.max(0,cur.offsetTop-list.children[0].offsetTop-list.clientHeight/2+20);
+}
+$('prev').onclick=()=>jump(index-1);$('next').onclick=()=>jump(index+1);
+$('accept').onclick=()=>{
+  const s=move();selected=s.i;writeCell(s.v?'F':'*',false);
+  if(!s.v)message('已记为安全格，可直接回填翻出的数字。');
+};
+$('batch').onclick=()=>{
+  const cells=p.cells.slice();for(const s of res.steps)cells[s.i]=s.v?'F':'*';
+  apply({...p,cells},res.steps.find(s=>!s.v)?.i??selected);
+  message('已记入确定步骤。请回填新数字后再求解。');
+};
+const workerSrc=mineLogic.toString()+';onmessage=({data})=>{try{postMessage(mineLogic().solve(data.p,data.ms,x=>postMessage({status:"busy",...x})))}catch(e){postMessage({status:"error",source:e.message})}}';
+function solve(ms=6000){
+  if(worker){reset();render();return}
+  reset();
+  res={status:'busy',steps:[]};results();draw();
+  $('solve').textContent='停止求解';
+  const url=URL.createObjectURL(new Blob([workerSrc],{type:'text/javascript'}));
+  function finish(x){
+    stop();res={steps:[],...x};if(move())selected=move().i;render();
+  }
+  try{
+    const w=worker=new Worker(url);
+    w.onmessage=({data})=>{
+      if(w!==worker)return;
+      if(data.status==='busy'){
+        res.progress='已确定 '+data.found+' 格，正在验证另外 '+data.left+' 格。';results();
+      }else finish(data);
+    };
+    w.onerror=e=>{if(w===worker)finish({status:'error',source:e.message||'浏览器未能启动计算线程，请用 Chrome 或 Edge 打开。'})};
+    w.postMessage({p,ms});
+  }catch(e){finish({status:'error',source:e.message})}
+  finally{URL.revokeObjectURL(url)}
+}
+$('solve').onclick=()=>solve();$('retry').onclick=()=>solve(30000);
+
+$('helpBtn').onclick=()=>$('help').showModal();
+$('demo').onclick=()=>{
+  const d=blank(6);d.total=10;d.rules=['Q'];
+  // An original example. Only the displayed observations enter the solver.
+  d.cells='1 F 2 . . . 2 2 . 2 4 . . . 2 . . . 2 . . 3 . . . 2 . . . . 1 . 1 . 2 .'.split(' ').map(c=>/\d/.test(c)?'V:'+c:c);
+  apply(d,0);solve();
+};
+$('textBtn').onclick=()=>{
+  const rows=[];
+  for(let r=0;r<p.n;r++)
+    rows.push(p.cells.slice(r*p.n,(r+1)*p.n).map(s=>p.mode==='#'?s:s.split(':').at(-1)).join(' '));
+  $('raw').value=rows.join('\n');$('textErr').textContent='';
+  $('format').textContent='输入 '+p.n+' 行，每行 '+p.n+' 格，格间用空格分开。点号 . 表示未知，F 表示雷，* 或 ? 表示安全无数字。'+
+    (p.mode==='#'?'混合线索请写成 V:2、W:12、MX:3 等形式。':"当前使用 "+clues[p.mode][0]+" 规则。数墙连写如 12，视差写 ↔2 或 ↕1。");
+  $('textDialog').showModal();$('raw').select();
+};
+$('cancel').onclick=()=>$('textDialog').close();
+$('importText').onclick=()=>{
+  try{
+    const rows=$('raw').value.trim().normalize('NFKC').split(/\r?\n/);
+    if(rows.length!==p.n)throw Error('应有 '+p.n+' 行');
+    const cells=[];
+    for(const line of rows){
+      let a=line.trim().toUpperCase().replace(/[’′]/g,"'").split(/\s+/);
+      if(a.length===1&&a[0].length===p.n)a=Array.from(a[0]);
+      if(a.length!==p.n)throw Error('第 '+(1+cells.length/p.n)+' 行应有 '+p.n+' 格');
+      for(const word of a){
+        if(['F','*','.','?'].includes(word)){cells.push(word==='?'?'*':word);continue}
+        const parts=word.split(':');
+        if(parts.length!==(p.mode==='#'?2:1))throw Error(label(cells.length)+' 的标签格式有误');
+        const k=p.mode==='#'?parts[0]:p.mode;
+        try{cells.push(k+':'+normalize(k,parts.at(-1),p.n))}
+        catch(e){throw Error(label(cells.length)+' '+e.message)}
+      }
+    }
+    apply({...p,cells},0);$('textDialog').close();
+  }catch(e){$('textErr').textContent=e.message}
+};
+$('save').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(p,null,2)],{type:'application/json'}));
+  a.download='雷格推演-'+p.n+'x'+p.n+'-'+[...p.rules,p.mode].join('-')+'.json';
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+};
+$('load').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+  try{
+    const f=$('file').files[0];if(!f)return;
+    if(f.size>50000)throw Error('存档文件过大');
+    const {n,total,rules,cells,mode,flip}=JSON.parse(await f.text());
+    apply({n,total,rules,cells,mode,flip},0);
+  }catch(e){message('无法导入，请检查存档。'+e.message)}
+  finally{$('file').value=''}
+};
+document.addEventListener('keydown',e=>{
+  if(document.querySelector('dialog[open]')||e.isComposing||e.altKey)return;
+  const key=e.key.toLowerCase();
+  if(e.target===$('number')&&key==='enter'){e.preventDefault();number($('number').value);return}
+  if(e.target===$('total')&&key==='enter'){e.preventDefault();$('total').blur();return}
+  if(e.target.matches('input:not([type=checkbox]),select,textarea'))return;
+  if(e.ctrlKey||e.metaKey){
+    if(key==='z'||key==='y'){e.preventDefault();$(key==='z'&&!e.shiftKey?'undo':'redo').click()}
+    return;
+  }
+  const r=Math.floor(selected/p.n),c=selected%p.n;
+  if(key==='arrowleft'&&c)choose(selected-1);
+  else if(key==='arrowright'&&c<p.n-1)choose(selected+1);
+  else if(key==='arrowdown'&&r<p.n-1)choose(selected+p.n);
+  else if(key==='arrowup'&&r)choose(selected-p.n);
+  else if(/^\d$/.test(key))number(key);
+  else if(key==='f')writeCell('F');
+  else if(key==='s'||key==='*'||key==='?')writeCell('*');
+  else if(['backspace','delete','.'].includes(key))writeCell('.',false);
+  else if(key==='enter'&&!e.target.matches('button:not(.cell)'))solve();
+  else return;
+  e.preventDefault();
+});
+window.addEventListener('resize',draw);
+render();
+
+
+
+</script>
+</body>
+</html>
+
